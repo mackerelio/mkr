@@ -1,3 +1,32 @@
+mkr (0.68.0-1.v2) stable; urgency=low
+
+  * Bump github.com/mackerelio/mackerel-client-go from 0.48.0 to 0.49.0 in the stable-packages group (by dependabot[bot])
+    <https://github.com/mackerelio/mkr/pull/919>
+  * Bump aws-actions/configure-aws-credentials from 6.3.0 to 6.3.2 (by dependabot[bot])
+    <https://github.com/mackerelio/mkr/pull/918>
+  * Bump mackerelio/staging-release-update-action from 0.0.2 to 0.0.3 (by dependabot[bot])
+    <https://github.com/mackerelio/mkr/pull/916>
+  * Bump mackerelio/create-release-action from 0.0.4 to 0.0.5 (by dependabot[bot])
+    <https://github.com/mackerelio/mkr/pull/915>
+  * Bump actions/setup-go from 7.0.0 to 7.1.0 (by dependabot[bot])
+    <https://github.com/mackerelio/mkr/pull/914>
+  * Bump mackerelio/mackerel-create-release-pull-request-action from 0.0.1 to 0.0.3 (by dependabot[bot])
+    <https://github.com/mackerelio/mkr/pull/913>
+  * Bump the stable-packages group with 3 updates (by dependabot[bot])
+    <https://github.com/mackerelio/mkr/pull/912>
+  * s/ubuntu-latest/ubuntu-24.04/ (by yseto)
+    <https://github.com/mackerelio/mkr/pull/911>
+  * Bump github.com/itchyny/gojq from 0.12.19 to 0.12.20 (by dependabot[bot])
+    <https://github.com/mackerelio/mkr/pull/909>
+  * Bump docker/login-action from 4.7.0 to 4.8.0 (by dependabot[bot])
+    <https://github.com/mackerelio/mkr/pull/908>
+  * Bump github.com/mackerelio/mackerel-agent from 0.87.1 to 0.87.2 in the stable-packages group (by dependabot[bot])
+    <https://github.com/mackerelio/mkr/pull/907>
+  * Bump mackerelio/staging-release-update-action from 0.0.1 to 0.0.2 (by dependabot[bot])
+    <https://github.com/mackerelio/mkr/pull/906>
+
+ -- mackerel <mackerel-developers@hatena.ne.jp>  Tue, 8 Dec 2026 07:06:46 +0000
+
 mkr (0.67.0-1.v2) stable; urgency=low
 
   * Bump the stable-packages group across 1 directory with 3 updates (by dependabot[bot])

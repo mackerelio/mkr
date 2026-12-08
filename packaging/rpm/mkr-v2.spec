@@ -35,6 +35,20 @@ rm -f %{buildroot}%{_bindir}/%{name}
 %{_bindir}/%{name}
 
 %changelog
+* Tue Dec 8 2026 <mackerel-developers@hatena.ne.jp> - 0.68.0
+- Bump github.com/mackerelio/mackerel-client-go from 0.48.0 to 0.49.0 in the stable-packages group (by dependabot[bot])
+- Bump aws-actions/configure-aws-credentials from 6.3.0 to 6.3.2 (by dependabot[bot])
+- Bump mackerelio/staging-release-update-action from 0.0.2 to 0.0.3 (by dependabot[bot])
+- Bump mackerelio/create-release-action from 0.0.4 to 0.0.5 (by dependabot[bot])
+- Bump actions/setup-go from 7.0.0 to 7.1.0 (by dependabot[bot])
+- Bump mackerelio/mackerel-create-release-pull-request-action from 0.0.1 to 0.0.3 (by dependabot[bot])
+- Bump the stable-packages group with 3 updates (by dependabot[bot])
+- s/ubuntu-latest/ubuntu-24.04/ (by yseto)
+- Bump github.com/itchyny/gojq from 0.12.19 to 0.12.20 (by dependabot[bot])
+- Bump docker/login-action from 4.7.0 to 4.8.0 (by dependabot[bot])
+- Bump github.com/mackerelio/mackerel-agent from 0.87.1 to 0.87.2 in the stable-packages group (by dependabot[bot])
+- Bump mackerelio/staging-release-update-action from 0.0.1 to 0.0.2 (by dependabot[bot])
+
 * Thu Nov 5 2026 <mackerel-developers@hatena.ne.jp> - 0.67.0
 - Bump the stable-packages group across 1 directory with 3 updates (by dependabot[bot])
 - Bump docker/login-action from 4.6.0 to 4.7.0 (by dependabot[bot])
