@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.68.0 (2026-12-08)
+
+* Bump github.com/mackerelio/mackerel-client-go from 0.48.0 to 0.49.0 in the stable-packages group #919 (dependabot[bot])
+* Bump aws-actions/configure-aws-credentials from 6.3.0 to 6.3.2 #918 (dependabot[bot])
+* Bump mackerelio/staging-release-update-action from 0.0.2 to 0.0.3 #916 (dependabot[bot])
+* Bump mackerelio/create-release-action from 0.0.4 to 0.0.5 #915 (dependabot[bot])
+* Bump actions/setup-go from 7.0.0 to 7.1.0 #914 (dependabot[bot])
+* Bump mackerelio/mackerel-create-release-pull-request-action from 0.0.1 to 0.0.3 #913 (dependabot[bot])
+* Bump the stable-packages group with 3 updates #912 (dependabot[bot])
+* s/ubuntu-latest/ubuntu-24.04/ #911 (yseto)
+* Bump github.com/itchyny/gojq from 0.12.19 to 0.12.20 #909 (dependabot[bot])
+* Bump docker/login-action from 4.7.0 to 4.8.0 #908 (dependabot[bot])
+* Bump github.com/mackerelio/mackerel-agent from 0.87.1 to 0.87.2 in the stable-packages group #907 (dependabot[bot])
+* Bump mackerelio/staging-release-update-action from 0.0.1 to 0.0.2 #906 (dependabot[bot])
+
+
 ## 0.67.0 (2026-11-05)
 
 * Bump the stable-packages group across 1 directory with 3 updates #904 (dependabot[bot])
