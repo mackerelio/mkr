@@ -72,7 +72,7 @@ func TestDownloadPluginArtifact(t *testing.T) {
 	t.Run("Response not found", func(t *testing.T) {
 		tmpd := t.TempDir()
 
-		fpath, err := downloadPluginArtifact(t.Context(), ts.URL+"/not_found.zip", tmpd)
+		fpath, _, err := downloadPluginArtifact(t.Context(), ts.URL+"/not_found.zip", tmpd)
 		assert.Equal(t, "", fpath, "fpath is empty")
 		assert.Contains(t, err.Error(), "http response not OK. code: 404,", "Returns correct err")
 	})
@@ -80,7 +80,7 @@ func TestDownloadPluginArtifact(t *testing.T) {
 	t.Run("Download is finished successfully", func(t *testing.T) {
 		tmpd := t.TempDir()
 
-		fpath, err := downloadPluginArtifact(t.Context(), ts.URL+"/mackerel-plugin-sample_linux_amd64.zip", tmpd)
+		fpath, _, err := downloadPluginArtifact(t.Context(), ts.URL+"/mackerel-plugin-sample_linux_amd64.zip", tmpd)
 		assert.NoError(t, err)
 		assert.Equal(t, filepath.Join(tmpd, "/mackerel-plugin-sample_linux_amd64.zip"), fpath, "Returns fpath correctly")
 

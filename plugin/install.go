@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -32,7 +33,7 @@ var defaultPluginInstallLocation = func() string {
 var commandPluginInstall = &cli.Command{
 	Name:      "install",
 	Usage:     "Install a plugin from github or plugin registry",
-	ArgsUsage: "[--prefix <prefix>] [--overwrite] [--upgrade] <install_target>",
+	ArgsUsage: "[--prefix <prefix>] [--overwrite] [--upgrade] [--verify-attestation] [--attestation-bundle <path>] <install_target>",
 	Action:    doPluginInstall,
 	Flags: []cli.Flag{
 		&cli.StringFlag{
@@ -42,6 +43,14 @@ var commandPluginInstall = &cli.Command{
 		&cli.BoolFlag{
 			Name:  "overwrite",
 			Usage: "Overwrite a plugin command in a plugin directory, even if same name command exists",
+		},
+		&cli.BoolFlag{
+			Name:  "verify-attestation",
+			Usage: "Require GitHub build provenance for the release ZIP from the same public repository and tag (reinstalls even the same tag with --upgrade)",
+		},
+		&cli.StringFlag{
+			Name:  "attestation-bundle",
+			Usage: "Verify using a local Sigstore bundle (JSON, JSONL or Snappy-compressed JSON) instead of the GitHub attestations API (implies --verify-attestation)",
 		},
 		&cli.BoolFlag{
 			Name:  "upgrade",
@@ -75,6 +84,11 @@ var commandPluginInstall = &cli.Command{
     If you specify <release_tag>, the installer doesn't use Github API,
     so Github API Rate Limit error doesn't occur.
 
+    --verify-attestation queries GitHub even for pinned tags unless you supply
+    --attestation-bundle. A local bundle never falls back to GitHub attestations.
+    Both modes require Sigstore trust data and do not support direct URLs.
+    Example: mkr plugin install --attestation-bundle plugin.jsonl owner/repo@v1.2.3
+
     Please refer to following documents for detail.
     - Using mkr plugin install
       https://mackerel.io/docs/entry/advanced/install-plugin-by-mkr
@@ -96,6 +110,15 @@ func doPluginInstall(ctx context.Context, c *cli.Command) error {
 	it, err := newInstallTargetFromString(argInstallTarget)
 	if err != nil {
 		return errors.Wrap(err, "Failed to install plugin while parsing install target")
+	}
+
+	bundlePath := c.String("attestation-bundle")
+	if c.IsSet("attestation-bundle") && bundlePath == "" {
+		return errors.New("--attestation-bundle requires a file path")
+	}
+	verifyAttestation := c.Bool("verify-attestation") || bundlePath != ""
+	if verifyAttestation && it.directURL != "" {
+		return errors.New("attestation verification does not support direct URLs")
 	}
 
 	pluginDir, err := setupPluginDir(c.String("prefix"))
@@ -132,16 +155,25 @@ func doPluginInstall(ctx context.Context, c *cli.Command) error {
 		if err != nil {
 			return errors.Wrap(err, "Failed to load release_tag")
 		}
-		if releaseTag == it.releaseTag {
+		if !verifyAttestation && releaseTag == it.releaseTag {
 			logger.Log("", fmt.Sprintf("release_tag %s is already installed. Skip installing for now", it.releaseTag))
 			return nil
 		}
 		overwrite = true // force overwrite in upgrade
 	}
 
-	artifactFile, err := downloadPluginArtifact(ctx, downloadURL, workdir)
+	artifactFile, downloadReq, err := downloadPluginArtifact(ctx, downloadURL, workdir)
 	if err != nil {
 		return errors.Wrap(err, "Failed to install plugin while downloading an artifact")
+	}
+	if verifyAttestation {
+		target := attestationTarget(*it, downloadReq)
+		if target.owner != it.owner || target.repo != it.repo {
+			logger.Log("", fmt.Sprintf("GitHub redirected %s/%s to %s/%s", it.owner, it.repo, target.owner, target.repo))
+		}
+		if err := verifyPluginAttestation(ctx, artifactFile, &target, bundlePath); err != nil {
+			return errors.Wrap(err, "Failed to verify plugin attestation")
+		}
 	}
 	err = installByArtifact(ctx, artifactFile, filepath.Join(pluginDir, "bin"), overwrite)
 	if err == nil { // nolint
@@ -181,14 +213,14 @@ func setupPluginDir(pluginDir string) (string, error) {
 }
 
 // Download plugin artifact from `u`(URL) to `workdir`,
-// and returns downloaded filepath
-func downloadPluginArtifact(ctx context.Context, u, workdir string) (fpath string, err error) {
+// and return the file path and request with its redirect history.
+func downloadPluginArtifact(ctx context.Context, u, workdir string) (fpath string, request *http.Request, err error) {
 	logger.Log("", fmt.Sprintf("Downloading %s", u))
 
 	// Create request to download
 	resp, err := (&client{}).get(ctx, u)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	defer resp.Body.Close()
 
@@ -198,16 +230,16 @@ func downloadPluginArtifact(ctx context.Context, u, workdir string) (fpath strin
 	// download artifact
 	file, err := os.OpenFile(fpath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0644)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	defer file.Close()
 
 	_, err = io.Copy(file, resp.Body)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 
-	return fpath, nil
+	return fpath, resp.Request, nil
 }
 
 // Extract artifact and install plugin
