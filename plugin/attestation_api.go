@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -24,6 +24,7 @@ func checkAttestations(ctx context.Context, client *http.Client, base, owner, re
 			return err
 		}
 		req.Header.Set("Accept", "application/vnd.github+json")
+		req.Header.Set("X-GitHub-Api-Version", "2026-03-10")
 		if token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
@@ -87,13 +88,6 @@ func downloadBundle(ctx context.Context, client *http.Client, location string) (
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("GitHub bundle download: %s", resp.Status)
 	}
-	const maxSize = 16 << 20
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxSize+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(raw) > maxSize {
-		return nil, errors.New("GitHub bundle exceeds 16 MiB")
-	}
-	return raw, nil
+	mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	return readBundle(resp.Body, mediaType == "application/x-snappy")
 }

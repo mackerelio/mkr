@@ -10,6 +10,7 @@ require (
 	github.com/google/go-github/v49 v49.1.0
 	github.com/itchyny/gojq v0.12.20
 	github.com/jpillora/backoff v1.1.0
+	github.com/klauspost/compress v1.20.2
 	github.com/mackerelio/checkers v0.2.1
 	github.com/mackerelio/mackerel-agent v0.87.3
 	github.com/mackerelio/mackerel-client-go v0.49.0
@@ -75,7 +76,6 @@ require (
 	github.com/in-toto/attestation v1.2.0 // indirect
 	github.com/in-toto/in-toto-golang v0.11.0 // indirect
 	github.com/itchyny/timefmt-go v0.1.9 // indirect
-	github.com/klauspost/compress v1.20.2 // indirect
 	github.com/klauspost/pgzip v1.2.6 // indirect
 	github.com/mackerelio/golib v1.2.2 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect

@@ -50,7 +50,7 @@ var commandPluginInstall = &cli.Command{
 		},
 		&cli.StringFlag{
 			Name:  "attestation-bundle",
-			Usage: "Verify using a local Sigstore JSON or JSONL file instead of the GitHub attestations API (implies --verify-attestation)",
+			Usage: "Verify using a local Sigstore bundle (JSON, JSONL or Snappy-compressed JSON) instead of the GitHub attestations API (implies --verify-attestation)",
 		},
 		&cli.BoolFlag{
 			Name:  "upgrade",

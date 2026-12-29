@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/klauspost/compress/snappy"
 	"github.com/mackerelio/mkr/logger"
 	"github.com/sigstore/sigstore-go/pkg/bundle"
 	"github.com/sigstore/sigstore-go/pkg/root"
@@ -125,7 +127,36 @@ func verifyPluginAttestation(ctx context.Context, file string, it *installTarget
 	return nil
 }
 
-// Accept a single (possibly pretty-printed) bundle or gh's JSONL output.
+const maxBundleSize = 16 << 20
+
+// GitHub serves raw Snappy blocks, not framed streams. Check the decoded
+// length before Decode allocates its output buffer.
+func readBundle(r io.Reader, compressed bool) (json.RawMessage, error) {
+	raw, err := io.ReadAll(io.LimitReader(r, maxBundleSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > maxBundleSize {
+		return nil, fmt.Errorf("attestation bundle exceeds 16 MiB")
+	}
+	if !compressed {
+		return raw, nil
+	}
+	size, err := snappy.DecodedLen(raw)
+	if err != nil {
+		return nil, fmt.Errorf("invalid Snappy bundle: %w", err)
+	}
+	if size > maxBundleSize {
+		return nil, fmt.Errorf("decoded Snappy bundle exceeds 16 MiB")
+	}
+	decoded, err := snappy.Decode(nil, raw)
+	if err != nil {
+		return nil, fmt.Errorf("decode Snappy bundle: %w", err)
+	}
+	return decoded, nil
+}
+
+// Accept GitHub's Snappy downloads, JSON, or gh's JSONL output.
 // A file can contain unrelated attestations alongside valid provenance.
 func checkBundleFile(path string, check func(json.RawMessage) error) error {
 	f, err := os.Open(path)
@@ -133,7 +164,10 @@ func checkBundleFile(path string, check func(json.RawMessage) error) error {
 		return err
 	}
 	defer f.Close()
+	// Raw Snappy has no magic number. Keep JSONL streaming and only retry
+	// as Snappy if the first JSON value cannot be parsed.
 	dec := json.NewDecoder(f)
+	trySnappy := true
 	var lastErr error
 	matched := false
 	for {
@@ -142,6 +176,18 @@ func checkBundleFile(path string, check func(json.RawMessage) error) error {
 		if err == io.EOF {
 			break
 		}
+		if err != nil && trySnappy {
+			if _, seekErr := f.Seek(0, io.SeekStart); seekErr != nil {
+				return seekErr
+			}
+			decoded, decodeErr := readBundle(f, true)
+			if decodeErr != nil {
+				return fmt.Errorf("decode attestation bundle %q: JSON: %v; %w", path, err, decodeErr)
+			}
+			dec = json.NewDecoder(bytes.NewReader(decoded))
+			err = dec.Decode(&raw)
+		}
+		trySnappy = false
 		if err != nil {
 			return fmt.Errorf("decode attestation bundle %q: %w", path, err)
 		}

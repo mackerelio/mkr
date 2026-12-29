@@ -1,13 +1,17 @@
 package plugin
 
 import (
+	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/klauspost/compress/snappy"
 	"github.com/sigstore/sigstore-go/pkg/fulcio/certificate"
 )
 
@@ -56,6 +60,8 @@ func TestCheckBundleFile(t *testing.T) {
 	}{
 		{"json", "{\n  \"valid\": true\n}", true},
 		{"jsonl", "{}\n{\"valid\":true}\n", true},
+		{"snappy", string(snappy.Encode(nil, []byte(`{"valid":true}`))), true},
+		{"corrupt Snappy", string([]byte{0xff, 0xff}), false},
 		{"empty", "", false},
 		{"unmatched", "{}\n{}", false},
 		{"malformed", "{\"valid\":true}\n{", false},
@@ -115,6 +121,25 @@ func TestAttestationTarget(t *testing.T) {
 			got := attestationTarget(installTarget{owner: "old", repo: "plugin"}, req)
 			if got.owner+"/"+got.repo != tt.want {
 				t.Fatalf("got %s/%s, want %s", got.owner, got.repo, tt.want)
+			}
+		})
+	}
+}
+
+func TestReadSnappyBundle(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		data []byte
+		want string
+	}{
+		{"invalid length", []byte{0xff}, "invalid Snappy"},
+		{"truncated block", []byte{0x10, 0x01}, "decode Snappy"},
+		{"too large", binary.AppendUvarint(nil, maxBundleSize+1), "exceeds 16 MiB"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := readBundle(bytes.NewReader(tt.data), true)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("want %q, got %v", tt.want, err)
 			}
 		})
 	}
