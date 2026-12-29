@@ -3,6 +3,7 @@ package plugin
 import (
 	"encoding/json"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -73,6 +74,47 @@ func TestCheckBundleFile(t *testing.T) {
 			})
 			if (err == nil) != tt.ok {
 				t.Fatalf("unexpected result: %v", err)
+			}
+		})
+	}
+}
+
+func TestAttestationTarget(t *testing.T) {
+	const asset = "/releases/download/v1.0/plugin_linux_arm64.zip"
+	const original = "https://github.com/old/plugin" + asset
+	const moved = "https://github.com/new/plugin" + asset
+	const cdn = "https://storage.example.org/file"
+	for _, tt := range []struct {
+		name      string
+		status    int
+		redirects []string
+		want      string
+	}{
+		{"no transfer", 302, []string{cdn}, "old/plugin"},
+		{"transfer", 301, []string{moved, cdn}, "new/plugin"},
+		{"multiple moves", 308, []string{moved, "https://github.com/final/renamed" + asset, cdn}, "final/renamed"},
+		{"external bounce", 301, []string{cdn, moved}, "old/plugin"},
+		{"temporary", 302, []string{moved}, "old/plugin"},
+		{"different asset", 301, []string{moved + ".other"}, "old/plugin"},
+		{"different tag", 301, []string{"https://github.com/new/plugin/releases/download/v2/plugin_linux_arm64.zip"}, "old/plugin"},
+		{"http", 301, []string{"http://github.com/new/plugin" + asset}, "old/plugin"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req, err := http.NewRequest(http.MethodGet, original, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, location := range tt.redirects {
+				next, err := http.NewRequest(http.MethodGet, location, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				next.Response = &http.Response{StatusCode: tt.status, Request: req}
+				req = next
+			}
+			got := attestationTarget(installTarget{owner: "old", repo: "plugin"}, req)
+			if got.owner+"/"+got.repo != tt.want {
+				t.Fatalf("got %s/%s, want %s", got.owner, got.repo, tt.want)
 			}
 		})
 	}

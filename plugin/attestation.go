@@ -9,12 +9,50 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"time"
 
+	"github.com/mackerelio/mkr/logger"
 	"github.com/sigstore/sigstore-go/pkg/bundle"
 	"github.com/sigstore/sigstore-go/pkg/root"
 	"github.com/sigstore/sigstore-go/pkg/verify"
 )
+
+var githubReleaseAsset = regexp.MustCompile(`^/([a-zA-Z0-9_-]+)/([a-zA-Z0-9_.-]+)/(releases/download/[^/]+/[^/]+)$`)
+
+// Only follow repository moves on GitHub itself. Stop at the first asset CDN
+// redirect so a storage host cannot choose the expected signing identity.
+func attestationTarget(target installTarget, req *http.Request) installTarget {
+	var chain []*http.Request
+	for req != nil {
+		chain = append(chain, req)
+		if req.Response == nil {
+			break
+		}
+		req = req.Response.Request
+	}
+	slices.Reverse(chain)
+	var asset string
+	for i, r := range chain {
+		u := r.URL
+		if u.Scheme != "https" || u.Host != "github.com" || u.User != nil {
+			break
+		}
+		parts := githubReleaseAsset.FindStringSubmatch(u.EscapedPath())
+		if parts == nil {
+			break
+		}
+		if i == 0 {
+			asset = parts[3]
+			continue
+		}
+		if parts[3] != asset || (r.Response.StatusCode != http.StatusMovedPermanently && r.Response.StatusCode != http.StatusPermanentRedirect) {
+			break
+		}
+		target.owner, target.repo = parts[1], parts[2]
+	}
+	return target
+}
 
 func releaseIdentity(it *installTarget) (verify.CertificateIdentity, error) {
 	owner := "https://github.com/" + it.owner
@@ -31,6 +69,12 @@ func releaseIdentity(it *installTarget) (verify.CertificateIdentity, error) {
 }
 
 func verifyPluginAttestation(ctx context.Context, file string, it *installTarget, bundlePath string) error {
+	source := "GitHub API"
+	if bundlePath != "" {
+		source = fmt.Sprintf("bundle %q", bundlePath)
+	}
+	repo := it.owner + "/" + it.repo
+	logger.Log("", fmt.Sprintf("Verifying attestation for %s using %s", repo, source))
 	f, err := os.Open(file)
 	if err != nil {
 		return err
@@ -69,10 +113,16 @@ func verifyPluginAttestation(ctx context.Context, file string, it *installTarget
 		return nil
 	}
 	if bundlePath != "" {
-		return checkBundleFile(bundlePath, check)
+		err = checkBundleFile(bundlePath, check)
+	} else {
+		client := &http.Client{Timeout: 30 * time.Second}
+		err = checkAttestations(ctx, client, defaultAPIGithubURL, it.owner, it.repo, getGithubToken(), digest, check)
 	}
-	client := &http.Client{Timeout: 30 * time.Second}
-	return checkAttestations(ctx, client, defaultAPIGithubURL, it.owner, it.repo, getGithubToken(), digest, check)
+	if err != nil {
+		return err
+	}
+	logger.Log("", fmt.Sprintf("Verified build provenance for %s (sha256:%x)", repo, digest))
+	return nil
 }
 
 // Accept a single (possibly pretty-printed) bundle or gh's JSONL output.

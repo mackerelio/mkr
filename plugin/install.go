@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -161,12 +162,16 @@ func doPluginInstall(ctx context.Context, c *cli.Command) error {
 		overwrite = true // force overwrite in upgrade
 	}
 
-	artifactFile, err := downloadPluginArtifact(ctx, downloadURL, workdir)
+	artifactFile, downloadReq, err := downloadPluginArtifact(ctx, downloadURL, workdir)
 	if err != nil {
 		return errors.Wrap(err, "Failed to install plugin while downloading an artifact")
 	}
 	if verifyAttestation {
-		if err := verifyPluginAttestation(ctx, artifactFile, it, bundlePath); err != nil {
+		target := attestationTarget(*it, downloadReq)
+		if target.owner != it.owner || target.repo != it.repo {
+			logger.Log("", fmt.Sprintf("GitHub redirected %s/%s to %s/%s", it.owner, it.repo, target.owner, target.repo))
+		}
+		if err := verifyPluginAttestation(ctx, artifactFile, &target, bundlePath); err != nil {
 			return errors.Wrap(err, "Failed to verify plugin attestation")
 		}
 	}
@@ -208,14 +213,14 @@ func setupPluginDir(pluginDir string) (string, error) {
 }
 
 // Download plugin artifact from `u`(URL) to `workdir`,
-// and returns downloaded filepath
-func downloadPluginArtifact(ctx context.Context, u, workdir string) (fpath string, err error) {
+// and return the file path and request with its redirect history.
+func downloadPluginArtifact(ctx context.Context, u, workdir string) (fpath string, request *http.Request, err error) {
 	logger.Log("", fmt.Sprintf("Downloading %s", u))
 
 	// Create request to download
 	resp, err := (&client{}).get(ctx, u)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	defer resp.Body.Close()
 
@@ -225,16 +230,16 @@ func downloadPluginArtifact(ctx context.Context, u, workdir string) (fpath strin
 	// download artifact
 	file, err := os.OpenFile(fpath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0644)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	defer file.Close()
 
 	_, err = io.Copy(file, resp.Body)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 
-	return fpath, nil
+	return fpath, resp.Request, nil
 }
 
 // Extract artifact and install plugin
